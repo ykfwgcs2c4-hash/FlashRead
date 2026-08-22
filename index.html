@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FlashRead</title>
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111827;background:#f8fafc}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:760px;margin:auto;padding:24px 18px 50px}
+h1{margin:8px 0 4px;font-size:38px}.sub{color:#64748b;margin:0 0 22px}
+.card{background:white;border:1px solid #e2e8f0;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 4px 18px #0000000a}
+textarea,input,button,select{font:inherit}textarea{width:100%;min-height:150px;border:1px solid #cbd5e1;border-radius:12px;padding:12px}
+input[type=file]{width:100%}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{border:0;border-radius:12px;padding:12px 16px;background:#111827;color:white;font-weight:650}
+button.secondary{background:#e2e8f0;color:#111827}.reader{min-height:190px;display:grid;place-items:center;text-align:center}
+#word{font-size:clamp(38px,10vw,72px);font-weight:700;overflow-wrap:anywhere}
+label{font-weight:600}.range{flex:1;min-width:170px}.muted{color:#64748b;font-size:14px}
+progress{width:100%;height:12px}
+</style>
+</head>
+<body><main class="wrap">
+<h1>FlashRead</h1><p class="sub">Free speed reader — your files stay on your device.</p>
+
+<section class="card">
+<label>Open a file</label>
+<p class="muted">PDF, DOCX, TXT, MD, HTML</p>
+<input id="file" type="file" accept=".pdf,.docx,.txt,.md,.html,.htm,text/plain,application/pdf">
+<p id="status" class="muted">Or paste text below.</p>
+<textarea id="text" placeholder="Paste reading material here…"></textarea>
+<div class="row" style="margin-top:12px"><button id="load">Load text</button><button class="secondary" id="clear">Clear</button></div>
+</section>
+
+<section class="card">
+<div class="reader"><div id="word">Ready</div></div>
+<progress id="progress" value="0" max="1"></progress>
+<p id="info" class="muted">0 / 0 words</p>
+<div class="row">
+<button class="secondary" id="back">◀ Back</button><button id="play">▶ Play</button><button class="secondary" id="next">Next ▶</button><button class="secondary" id="restart">↺ Restart</button>
+</div>
+<hr style="border:0;border-top:1px solid #e2e8f0;margin:18px 0">
+<div class="row"><label for="wpm">Speed: <span id="wpmVal">300</span> WPM</label><input class="range" id="wpm" type="range" min="100" max="1000" step="25" value="300"></div>
+<div class="row" style="margin-top:12px"><label for="chunk">Words at once:</label><select id="chunk"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+</section>
+
+<section class="card"><strong>Add to your iPhone/iPad Home Screen</strong><p class="muted">In Safari: Share → Add to Home Screen.</p></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs" type="module"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script type="module">
+import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+
+const $=id=>document.getElementById(id);
+let words=[], pos=0, timer=null, playing=false;
+function clean(t){return t.replace(/\s+/g," ").trim()}
+function setWords(t){words=clean(t).split(" ").filter(Boolean);pos=0;stop();render();$("status").textContent=words.length?`Loaded ${words.length.toLocaleString()} words.`:"No readable text found."}
+function chunk(){return +$("chunk").value}
+function render(){let n=chunk();$("word").textContent=words.length?words.slice(pos,pos+n).join(" "):"Ready";$("progress").max=Math.max(words.length,1);$("progress").value=Math.min(pos,words.length);let remaining=Math.max(words.length-pos,0), mins=remaining/(+$("wpm").value);$("info").textContent=`${Math.min(pos+1,words.length).toLocaleString()} / ${words.length.toLocaleString()} words • ~${Math.ceil(mins)} min left`}
+function tick(){if(pos>=words.length){stop();return}pos+=chunk();render();schedule()}
+function schedule(){clearTimeout(timer);if(playing)timer=setTimeout(tick,60000/(+$("wpm").value)*chunk())}
+function stop(){playing=false;clearTimeout(timer);$("play").textContent="▶ Play"}
+$("play").onclick=()=>{if(!words.length)return;if(playing)stop();else{playing=true;$("play").textContent="⏸ Pause";schedule()}}
+$("back").onclick=()=>{pos=Math.max(0,pos-chunk());render()}
+$("next").onclick=()=>{pos=Math.min(words.length,pos+chunk());render()}
+$("restart").onclick=()=>{pos=0;render()}
+$("wpm").oninput=()=>{$("wpmVal").textContent=$("wpm").value;if(playing)schedule();render()}
+$("chunk").onchange=render;
+$("load").onclick=()=>setWords($("text").value);
+$("clear").onclick=()=>{$("text").value="";setWords("")};
+
+$("file").onchange=async e=>{
+ const f=e.target.files[0]; if(!f)return;
+ $("status").textContent="Opening file…";
+ try{
+  const ext=f.name.split(".").pop().toLowerCase();
+  if(ext==="pdf"){
+   const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise; let out=[];
+   for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p);const c=await page.getTextContent();out.push(c.items.map(x=>x.str).join(" "))}
+   setWords(out.join("\n"));
+  }else if(ext==="docx"){
+   const r=await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()});setWords(r.value);
+  }else if(ext==="html"||ext==="htm"){
+   const d=new DOMParser().parseFromString(await f.text(),"text/html");setWords(d.body?.innerText||"");
+  }else setWords(await f.text());
+ }catch(err){console.error(err);$("status").textContent="Could not open that file. Try another file or paste its text."}
+};
+render();
+</script></body></html>

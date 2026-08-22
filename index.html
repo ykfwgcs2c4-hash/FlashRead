@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FlashRead</title>
+<meta name="theme-color" content="#111827">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--bg:#0b0f14;--card:#111827;--text:#f3f4f6;--muted:#9ca3af;--soft:#1f2937;--border:#273244;--readerText:#f3f4f6;color:var(--text);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);transition:.2s}.wrap{max-width:760px;margin:auto;padding:24px 18px 50px}
+h1{margin:8px 0 4px;font-size:38px}.sub{color:var(--muted);margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 4px 18px #0000000a}
+textarea,input,button,select{font:inherit}textarea{width:100%;min-height:150px;border:1px solid #cbd5e1;border-radius:12px;padding:12px}
+input[type=file]{width:100%}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{border:0;border-radius:12px;padding:12px 16px;background:#111827;color:white;font-weight:650}
+button.secondary{background:var(--soft);color:var(--text)}.reader{min-height:190px;display:grid;place-items:center;text-align:center}
+#word{font-size:clamp(38px,10vw,72px);font-weight:700;overflow-wrap:anywhere;color:var(--readerText)}
+label{font-weight:600}.range{flex:1;min-width:170px}.muted{color:var(--muted);font-size:14px}
+progress{width:100%;height:12px} select,textarea,input{background:var(--soft);color:var(--text);border-color:var(--border)!important}
+.libraryCard{border:1px solid var(--border);border-radius:14px;padding:12px;margin-top:10px;background:var(--soft)}
+.libraryTitle{font-weight:700;font-size:17px;margin-bottom:5px}
+.libraryMeta{font-size:13px;color:var(--muted);margin-bottom:9px}
+</style>
+</head>
+<body><main class="wrap">
+<h1>FlashRead</h1><p class="sub">Free speed reader — your files stay on your device.</p>
+
+<section class="card">
+<label>Open a file</label>
+<p class="muted">PDF, DOCX, TXT, MD, HTML</p>
+<input id="file" type="file" accept=".pdf,.docx,.txt,.md,.html,.htm,text/plain,application/pdf">
+<p id="status" class="muted">Or paste text below.</p>
+<textarea id="text" placeholder="Paste reading material here…"></textarea>
+<div class="row" style="margin-top:12px"><button id="load">Load text</button><button class="secondary" id="clear">Clear</button></div>
+</section>
+
+<section class="card">
+<div class="reader"><div id="word">Ready</div></div>
+<progress id="progress" value="0" max="1"></progress>
+<p id="info" class="muted">0 / 0 words</p>
+<div class="row">
+<button class="secondary" id="back">◀ Back</button><button id="play">▶ Play</button><button class="secondary" id="next">Next ▶</button><button class="secondary" id="restart">↺ Restart</button>
+</div>
+<hr style="border:0;border-top:1px solid #e2e8f0;margin:18px 0">
+<div class="row"><label for="wpm">Speed: <span id="wpmVal">300</span> WPM</label><input class="range" id="wpm" type="range" min="100" max="1000" step="25" value="300"></div>
+<div class="row" style="margin-top:12px"><label for="chunk">Words at once:</label><select id="chunk"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+<hr style="border:0;border-top:1px solid var(--border);margin:18px 0">
+<strong>Navigation</strong>
+<div class="row" style="margin-top:12px">
+<label for="chapterSelect">Chapter:</label>
+<select id="chapterSelect" style="flex:1;min-width:190px"><option value="">No chapters detected</option></select>
+<button class="secondary" id="chapterGo">Go</button>
+</div>
+<div class="row" style="margin-top:12px">
+<label for="jump">Position: <span id="jumpVal">0</span>%</label>
+<input class="range" id="jump" type="range" min="0" max="100" step="1" value="0">
+<button class="secondary" id="jumpBtn">Go</button>
+</div>
+<p id="pageInfo" class="muted">Page —</p>
+</section>
+
+<section class="card">
+<strong>My Library</strong>
+<p class="muted">Save a book here so you can reopen it later. FlashRead also remembers your place.</p>
+<div class="row">
+<input id="bookTitle" type="text" placeholder="Book title" style="flex:1;min-width:180px;padding:12px;border-radius:12px">
+<button id="saveBook">Save to Library</button>
+</div>
+<div class="row" style="margin-top:12px">
+<button class="secondary" id="backupLibrary">Backup Library</button>
+<label class="secondary" style="padding:12px 16px;border-radius:12px;cursor:pointer;font-weight:650">
+Restore Library
+<input id="restoreLibrary" type="file" accept=".json,application/json" style="display:none">
+</label>
+</div>
+<p class="muted">Backup saves your books and reading positions into one file you can keep in Files or iCloud Drive.</p>
+<div id="library" style="margin-top:14px"></div>
+</section>
+
+<section class="card">
+<strong>Appearance</strong>
+<div class="row" style="margin-top:12px">
+<button class="secondary themeBtn" data-theme="dark">Dark</button>
+<button class="secondary themeBtn" data-theme="muted">Muted</button>
+<button class="secondary themeBtn" data-theme="light">Light</button>
+</div>
+<div class="row" style="margin-top:14px"><label for="brightness">Brightness: <span id="brightnessVal">100</span>%</label><input class="range" id="brightness" type="range" min="35" max="100" value="100"></div>
+<div class="row" style="margin-top:12px"><label for="textColor">Reader text:</label><select id="textColor">
+<option value="#f3f4f6">Soft white</option><option value="#ffffff">White</option><option value="#cbd5e1">Gray</option><option value="#f6c177">Amber</option><option value="#d8c7b8">Warm beige</option>
+</select></div>
+</section>
+
+<section class="card"><strong>Add to your iPhone/iPad Home Screen</strong><p class="muted">In Safari: Share → Add to Home Screen.</p></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs" type="module"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script type="module">
+import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+
+const $=id=>document.getElementById(id);
+let words=[], pos=0, timer=null, playing=false, currentBookId=null, currentTitle="", wordPages=[], totalPages=0, chapters=[], sourceType="text";
+function clean(t){return t.replace(/\s+/g," ").trim()}
+function splitWords(t){return clean(t).split(" ").filter(Boolean)}
+function detectChapters(text){
+ const found=[];
+ const rx=/\b(?:chapter|part|book|section)\s+(?:\d+|[ivxlcdm]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|twenty[- ]one|twenty[- ]two|twenty[- ]three|twenty[- ]four|twenty[- ]five|twenty[- ]six|twenty[- ]seven|twenty[- ]eight|twenty[- ]nine|thirty)(?:\s*[:.\-]\s*[^.!?\n]{0,60})?|\b(?:prologue|epilogue|introduction|preface|foreword|afterword)\b/gi;
+ let m;
+ while((m=rx.exec(text))!==null){
+   const title=m[0].replace(/\s+/g," ").trim();
+   const wordIndex=splitWords(text.slice(0,m.index)).length;
+   if(!found.some(c=>Math.abs(c.wordIndex-wordIndex)<8)) found.push({title,wordIndex});
+ }
+ return found;
+}
+function updateChapterMenu(){
+ const sel=$("chapterSelect"); sel.innerHTML="";
+ if(!chapters.length){
+   const o=document.createElement("option");o.value="";o.textContent="No chapters detected";sel.appendChild(o);$("chapterGo").disabled=true;return;
+ }
+ $("chapterGo").disabled=false;
+ chapters.forEach((c,i)=>{const o=document.createElement("option");o.value=i;o.textContent=c.title;sel.appendChild(o)});
+}
+function setWords(t,title="",opts={}){
+ words=splitWords(t); pos=0; currentBookId=null; currentTitle=title||"";
+ sourceType=opts.sourceType||"text"; wordPages=opts.wordPages||[]; totalPages=opts.totalPages||0;
+ chapters=(opts.chapters&&opts.chapters.length)?opts.chapters:detectChapters(t);
+ $("bookTitle").value=currentTitle; stop(); updateChapterMenu(); render();
+ $("status").textContent=words.length?`Loaded ${words.length.toLocaleString()} words.`:"No readable text found.";
+}
+function chunk(){return +$("chunk").value}
+function render(){
+ let n=chunk();
+ $("word").textContent=words.length?words.slice(pos,pos+n).join(" "):"Ready";
+ $("progress").max=Math.max(words.length,1);$("progress").value=Math.min(pos,words.length);
+ let remaining=Math.max(words.length-pos,0), mins=remaining/(+$("wpm").value);
+ $("info").textContent=`${Math.min(pos+1,words.length).toLocaleString()} / ${words.length.toLocaleString()} words • ~${Math.ceil(mins)} min left`;
+ if(words.length){
+   let pct=Math.round((pos/Math.max(words.length-1,1))*100);$("jump").value=pct;$("jumpVal").textContent=pct;
+   if(wordPages.length){const pg=wordPages[Math.min(pos,wordPages.length-1)]||1;$("pageInfo").textContent=`Page ${pg} of ${totalPages||pg}`;}
+   else $("pageInfo").textContent=`Page — • ${pct}% through document`;
+   if(chapters.length){let ci=0;for(let i=0;i<chapters.length;i++){if(chapters[i].wordIndex<=pos)ci=i;else break}$("chapterSelect").value=String(ci);}
+ }else $("pageInfo").textContent="Page —";
+ if(currentBookId)localStorage.setItem("flashread-pos-"+currentBookId,String(pos));
+}
+function tick(){if(pos>=words.length){stop();return}pos+=chunk();render();schedule()}
+function schedule(){clearTimeout(timer);if(playing)timer=setTimeout(tick,60000/(+$("wpm").value)*chunk())}
+function stop(){playing=false;clearTimeout(timer);$("play").textContent="▶ Play"}
+$("play").onclick=()=>{if(!words.length)return;if(playing)stop();else{playing=true;$("play").textContent="⏸ Pause";schedule()}}
+$("back").onclick=()=>{pos=Math.max(0,pos-chunk());render()}
+$("next").onclick=()=>{pos=Math.min(words.length,pos+chunk());render()}
+$("restart").onclick=()=>{pos=0;render()}
+$("wpm").oninput=()=>{$("wpmVal").textContent=$("wpm").value;if(playing)schedule();render()}
+$("chunk").onchange=render;
+$("jump").oninput=()=>$("jumpVal").textContent=$("jump").value;
+$("jumpBtn").onclick=()=>{if(!words.length)return;pos=Math.floor((+$("jump").value/100)*Math.max(words.length-1,0));render()};
+$("chapterGo").onclick=()=>{const i=+$("chapterSelect").value;if(chapters[i]){pos=chapters[i].wordIndex;render()}};
+$("load").onclick=()=>setWords($("text").value,$("bookTitle").value||"Pasted text");
+$("clear").onclick=()=>{$("text").value="";setWords("")};
+
+$("file").onchange=async e=>{
+ const f=e.target.files[0]; if(!f)return;
+ $("status").textContent="Opening file…";
+ try{
+  const ext=f.name.split(".").pop().toLowerCase(), title=f.name.replace(/\.[^.]+$/,"");
+  if(ext==="pdf"){
+   const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+   let pages=[], map=[], chapterList=[], wordOffset=0;
+   for(let p=1;p<=pdf.numPages;p++){
+     const page=await pdf.getPage(p);const c=await page.getTextContent();
+     const pageText=c.items.map(x=>x.str).join(" "); pages.push(pageText);
+     const pw=splitWords(pageText);map.push(...Array(pw.length).fill(p));
+     detectChapters(pageText).forEach(ch=>chapterList.push({title:ch.title,wordIndex:wordOffset+ch.wordIndex,page:p}));
+     wordOffset+=pw.length;
+   }
+   setWords(pages.join("\n"),title,{sourceType:"pdf",wordPages:map,totalPages:pdf.numPages,chapters:chapterList});
+  }else if(ext==="docx"){
+   const r=await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()});
+   setWords(r.value,title,{sourceType:"docx",chapters:detectChapters(r.value)});
+  }else if(ext==="html"||ext==="htm"){
+   const d=new DOMParser().parseFromString(await f.text(),"text/html"),txt=d.body?.innerText||"";
+   setWords(txt,title,{sourceType:"html",chapters:detectChapters(txt)});
+  }else{
+   const txt=await f.text();setWords(txt,title,{sourceType:ext||"text",chapters:detectChapters(txt)});
+  }
+ }catch(err){console.error(err);$("status").textContent="Could not open that file. Try another file or paste its text."}
+};
+const themes={
+ dark:{bg:"#0b0f14",card:"#111827",text:"#f3f4f6",muted:"#9ca3af",soft:"#1f2937",border:"#273244"},
+ muted:{bg:"#2a2927",card:"#34322f",text:"#e7e1d8",muted:"#b8b0a5",soft:"#403d39",border:"#4d4944"},
+ light:{bg:"#f8fafc",card:"#ffffff",text:"#111827",muted:"#64748b",soft:"#e2e8f0",border:"#e2e8f0"}
+};
+function applyTheme(name){
+ const t=themes[name]||themes.dark;
+ for(const [k,v] of Object.entries(t)) document.documentElement.style.setProperty("--"+k,v);
+ localStorage.setItem("flashread-theme",name);
+}
+document.querySelectorAll(".themeBtn").forEach(b=>b.onclick=()=>applyTheme(b.dataset.theme));
+$("brightness").oninput=()=>{
+ const v=$("brightness").value;$("brightnessVal").textContent=v;
+ document.body.style.filter=`brightness(${v}%)`;localStorage.setItem("flashread-brightness",v);
+};
+$("textColor").onchange=()=>{
+ document.documentElement.style.setProperty("--readerText",$("textColor").value);
+ localStorage.setItem("flashread-text-color",$("textColor").value);
+};
+const savedTheme=localStorage.getItem("flashread-theme")||"dark"; applyTheme(savedTheme);
+const savedB=localStorage.getItem("flashread-brightness")||"100"; $("brightness").value=savedB;$("brightnessVal").textContent=savedB;document.body.style.filter=`brightness(${savedB}%)`;
+const savedC=localStorage.getItem("flashread-text-color")||"#f3f4f6";$("textColor").value=savedC;document.documentElement.style.setProperty("--readerText",savedC);
+
+
+// --- Library (stored on this device with IndexedDB) ---
+const DB_NAME="FlashReadLibrary", STORE="books";
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const r=indexedDB.open(DB_NAME,1);
+  r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE,{keyPath:"id",autoIncrement:true})};
+  r.onsuccess=()=>resolve(r.result); r.onerror=()=>reject(r.error);
+ });
+}
+async function dbAll(){
+ const db=await openDB(); return new Promise((resolve,reject)=>{
+  const r=db.transaction(STORE,"readonly").objectStore(STORE).getAll();
+  r.onsuccess=()=>resolve(r.result||[]); r.onerror=()=>reject(r.error);
+ });
+}
+async function dbPut(book){
+ const db=await openDB(); return new Promise((resolve,reject)=>{
+  const r=db.transaction(STORE,"readwrite").objectStore(STORE).put(book);
+  r.onsuccess=()=>resolve(r.result); r.onerror=()=>reject(r.error);
+ });
+}
+async function dbDelete(id){
+ const db=await openDB(); return new Promise((resolve,reject)=>{
+  const r=db.transaction(STORE,"readwrite").objectStore(STORE).delete(id);
+  r.onsuccess=()=>resolve(); r.onerror=()=>reject(r.error);
+ });
+}
+async function renderLibrary(){
+ const books=await dbAll(); const el=$("library");
+ if(!books.length){el.innerHTML='<p class="muted">Nothing saved yet.</p>';return}
+ books.sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));el.innerHTML="";
+ for(const b of books){
+  const savedPos=+(localStorage.getItem("flashread-pos-"+b.id)||0),pct=b.wordCount?Math.round(savedPos/b.wordCount*100):0;
+  const card=document.createElement("div");card.className="libraryCard";
+  const title=document.createElement("div");title.className="libraryTitle";title.textContent=b.title;
+  const meta=document.createElement("div");meta.className="libraryMeta";
+  const pageText=(b.wordPages&&b.wordPages.length)?` • page ${b.wordPages[Math.min(savedPos,b.wordPages.length-1)]||1} of ${b.totalPages||"?"}`:"";
+  meta.textContent=`${pct}% read${pageText} • ${(b.wordCount||0).toLocaleString()} words`;
+  const actions=document.createElement("div");actions.className="row";
+  const resume=document.createElement("button");resume.textContent=pct>0?"Resume":"Open";
+  resume.onclick=()=>{currentBookId=b.id;currentTitle=b.title;words=splitWords(b.text);pos=Math.min(savedPos,Math.max(words.length-1,0));sourceType=b.sourceType||"text";wordPages=b.wordPages||[];totalPages=b.totalPages||0;chapters=b.chapters||detectChapters(b.text);$("bookTitle").value=b.title;stop();updateChapterMenu();render();$("status").textContent=`Loaded "${b.title}" from your library.`;window.scrollTo({top:document.querySelector(".reader").offsetTop-30,behavior:"smooth"})};
+  const del=document.createElement("button");del.className="secondary";del.textContent="Delete";
+  del.onclick=async()=>{await dbDelete(b.id);localStorage.removeItem("flashread-pos-"+b.id);if(currentBookId===b.id)currentBookId=null;renderLibrary()};
+  actions.append(resume,del);card.append(title,meta,actions);el.append(card);
+ }
+}
+$("saveBook").onclick=async()=>{
+ if(!words.length){$("status").textContent="Load a book first, then save it.";return}
+ const title=$("bookTitle").value.trim()||currentTitle||"Untitled";
+ const text=words.join(" ");
+ const book={id:currentBookId||undefined,title,text,wordCount:words.length,savedAt:Date.now(),sourceType,wordPages,totalPages,chapters};
+ const id=await dbPut(book); currentBookId=id; currentTitle=title;
+ localStorage.setItem("flashread-pos-"+id,String(pos));
+ $("status").textContent=`Saved "${title}" to your library.`;
+ await renderLibrary();
+};
+renderLibrary();
+
+$("backupLibrary").onclick=async()=>{
+ const books=await dbAll();
+ const positions={};
+ for(const b of books) positions[b.id]=+(localStorage.getItem("flashread-pos-"+b.id)||0);
+ const payload={
+  app:"FlashRead",
+  version:1,
+  createdAt:new Date().toISOString(),
+  books,
+  positions
+ };
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="FlashRead-Library-Backup.json";
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ $("status").textContent=`Backed up ${books.length} saved book${books.length===1?"":"s"}.`;
+};
+
+$("restoreLibrary").onchange=async e=>{
+ const f=e.target.files?.[0];
+ if(!f)return;
+ try{
+  const data=JSON.parse(await f.text());
+  if(data.app!=="FlashRead"||!Array.isArray(data.books))throw new Error("Invalid backup");
+  const db=await openDB();
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(STORE,"readwrite");
+   const store=tx.objectStore(STORE);
+   const clear=store.clear();
+   clear.onerror=()=>reject(clear.error);
+   clear.onsuccess=()=>{
+    for(const b of data.books) store.put(b);
+   };
+   tx.oncomplete=resolve;
+   tx.onerror=()=>reject(tx.error);
+  });
+  for(const b of data.books){
+   const pos=(data.positions&&data.positions[b.id])||0;
+   localStorage.setItem("flashread-pos-"+b.id,String(pos));
+  }
+  await renderLibrary();
+  $("status").textContent=`Restored ${data.books.length} saved book${data.books.length===1?"":"s"} from backup.`;
+ }catch(err){
+  console.error(err);
+  $("status").textContent="That file does not look like a valid FlashRead backup.";
+ }
+ e.target.value="";
+};
+
+render();
+</script></body></html>
